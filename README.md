@@ -6,9 +6,15 @@ Technische Hochschule Lübeck.
 
 ## Open
 
-Clone or download the repository and open a page in a browser by double-click. Each page works from
-disk; only the IBM Plex web fonts load from Google Fonts, and without a connection the pages use
-system fonts.
+Clone or download the repository. For the exhibit, double-click `start_screens.bat`: it opens the
+simulation full screen on the main monitor and the recorded data on the second monitor (Microsoft Edge
+in kiosk mode; close each screen with Alt+F4). `start_screens.bat pipeline` puts the pipeline loop on
+the second monitor instead. If the second screen is not 1920 px wide to the right of the main one,
+change `SECOND_X` at the top of the script.
+
+Each page also opens on its own by double-click. The pages need no internet connection: data, photo
+and fonts are inside the files. They start in the dark theme, keep the screen awake while visible and
+hide the mouse pointer after three seconds without movement.
 
 | Page | Content | Suggested screen |
 |---|---|---|
@@ -50,8 +56,10 @@ the histograms are on simulated data.
 
 | Path | Content |
 |---|---|
-| `index.html`, `recorded.html` | the viewer pages, data and photo inlined |
+| `index.html`, `recorded.html` | the viewer pages, data, photo and fonts inlined |
 | `pipeline.html`, `figures/*.png` | the pipeline loop and its six figures (1600 × 1000 px) |
+| `start_screens.bat` | opens two pages full screen, one per monitor |
+| `LICENSE-fonts.txt` | licence of the embedded IBM Plex fonts (SIL Open Font License 1.1) |
 | `data/episodes.json` | the 12 simulated episodes |
 | `data/recordings.json` | the 7 recordings, derived data only |
 
