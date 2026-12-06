@@ -45,3 +45,6 @@ string of 8-bit log-mel frames (40 bands, hop 256 at 16 kHz). `pred` lists the m
 
 The data used in this project was obtained from mocap.cs.cmu.edu.
 The database was created with funding from NSF EIA-0196217.
+
+The TH Lübeck logo and house colour (#e4003a) are those of Technische Hochschule Lübeck, taken from
+th-luebeck.de.
