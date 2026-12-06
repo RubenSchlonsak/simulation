@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sim2Shoe Pipeline</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: one-screen loop next to the viewer. A rail of the six pipeline steps on top, the step's figure on
+   the left, its explanation and key figures on the right. Dark only, to match the viewer on the second screen. */
+:root {
+  color-scheme: dark;
+  --bg: #0c0f12; --surface: #12161a; --raise: #1a2026; --line: #232a31; --line-2: #36404a;
+  --ink: #e9ecee; --ink-2: #aeb7be; --muted: #7d8892; --thl: #e4003a;
+  --sans: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+}
+html, body { height: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 var(--sans);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 12px; box-sizing: border-box;
+}
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+.app { height: 100%; display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; gap: 10px; }
+
+.bar { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; min-width: 0; }
+.brand { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; min-width: 0; }
+.thl-logo { display: block; height: 36px; width: auto; color: var(--ink); fill: currentColor; }
+.thl-logo .red { fill: var(--thl); }
+.brand .rule { align-self: stretch; width: 1px; background: var(--line-2); }
+.brand b { font: 600 16px/1.2 var(--sans); }
+.brand span { color: var(--ink-2); }
+.bar .sp { flex: 1 1 auto; }
+.count { font: 500 13px/1 var(--mono); color: var(--ink-2); white-space: nowrap; }
+.ctl { display: flex; gap: 4px; flex-wrap: wrap; }
+button {
+  font: 500 12px/1 var(--sans); color: var(--ink-2); background: transparent;
+  border: 1px solid var(--line-2); border-radius: 3px; padding: 6px 10px; cursor: pointer;
+}
+button:hover { color: var(--ink); border-color: var(--ink-2); }
+button:focus-visible { outline: 2px solid var(--thl); outline-offset: 1px; }
+
+.rail { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); background: var(--surface); border: 1px solid var(--line); }
+.rail button {
+  border: 0; border-radius: 0; border-right: 1px solid var(--line); text-align: left; padding: 8px 12px 9px;
+  display: grid; gap: 3px; min-width: 0; color: var(--muted); font-size: 13px; position: relative;
+}
+.rail button:last-child { border-right: 0; }
+.rail .n { font: 11px/1 var(--mono); }
+.rail .t { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rail button.done { color: var(--ink-2); }
+.rail button[aria-current="step"] { color: var(--ink); background: var(--raise); box-shadow: inset 0 -2px 0 var(--thl); }
+.rail .bar-fill { position: absolute; left: 0; bottom: 0; height: 2px; background: var(--thl); width: 0; opacity: .45; }
+
+.main { display: grid; grid-template-columns: minmax(0, 2.1fr) minmax(0, 1fr); gap: 10px; min-height: 0; }
+.panel { background: var(--surface); border: 1px solid var(--line); min-width: 0; min-height: 0; }
+.figure { position: relative; padding: 10px; }
+.figure img { position: absolute; inset: 10px; width: calc(100% - 20px); height: calc(100% - 20px); object-fit: contain; }
+.text { padding: 22px 24px; display: flex; flex-direction: column; gap: 16px; overflow: auto; }
+.text .step { font: 12px/1 var(--mono); color: var(--muted); }
+.text h1 { margin: 0; font: 600 26px/1.15 var(--sans); text-wrap: balance; }
+.text p { margin: 0; color: var(--ink-2); font-size: 15.5px; line-height: 1.55; max-width: 62ch; }
+dl { margin: 0; display: grid; grid-template-columns: minmax(0, 1fr); border-top: 1px solid var(--line); }
+dl div { display: grid; grid-template-columns: minmax(0, 11em) minmax(0, 1fr); gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+dt { color: var(--muted); font-size: 13px; }
+dd { margin: 0; font: 500 13.5px/1.35 var(--mono); font-variant-numeric: tabular-nums; color: var(--ink); }
+.note { margin: 0; color: var(--muted); font-size: 11.5px; }
+
+@media (max-width: 900px) {
+  html, body { height: auto; }
+  .app { height: auto; }
+  .rail { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rail button { border-bottom: 1px solid var(--line); }
+  .rail button:nth-child(2n) { border-right: 0; }
+  .main { grid-template-columns: minmax(0, 1fr); }
+  .figure { aspect-ratio: 16 / 10; max-width: 100%; }
+  dl div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+}
+@media (prefers-reduced-motion: reduce) { .rail .bar-fill { display: none; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="bar">
+    <div class="brand"><svg class="thl-logo" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 113.39 39.56" role="img" aria-label="Technische Hochschule Lübeck"><path class="red" d="M43,28.13a12,12,0,1,1-11.95-12,11.95,11.95,0,0,1,12,12" transform="translate(-16.17 -16.17)"/><path d="M45.23,27.47s-2.88,23-14.17,23-14.18-23-14.18-23a124.76,124.76,0,0,0,.2,28.14H45a124.76,124.76,0,0,0,.2-28.14" transform="translate(-16.17 -16.17)"/><path d="M87.44,55.6h1V52.52l.78-.89,2.66,4h1.23L90,51l2.92-3.43H91.63l-2.47,3c-.21.27-.42.55-.64.87h0v-3.9h-1Zm-1.76-1.09a4.11,4.11,0,0,1-1.72.34,2.93,2.93,0,0,1-3.1-3.25A3,3,0,0,1,84,48.26a3.58,3.58,0,0,1,1.62.34l.26-.86A4.4,4.4,0,0,0,84,47.38a4,4,0,0,0-4.22,4.25,3.77,3.77,0,0,0,4,4.11,5.14,5.14,0,0,0,2.14-.39ZM78.27,51H75.14V48.39h3.32v-.87H74.09V55.6h4.55v-.87h-3.5V51.81h3.13Zm-9.87.78h.86c1.14,0,2.09.47,2.09,1.56s-1,1.57-2.08,1.57a5.07,5.07,0,0,1-.87,0Zm0-3.4a4.9,4.9,0,0,1,.92-.07c1.06,0,1.77.38,1.77,1.32,0,.78-.65,1.37-1.74,1.37H68.4Zm-1.05,7.25a11.75,11.75,0,0,0,1.62.1,4,4,0,0,0,2.79-.76,2.11,2.11,0,0,0,.69-1.62,2.07,2.07,0,0,0-1.66-2v0a1.91,1.91,0,0,0,1.36-1.78A1.72,1.72,0,0,0,71.47,48a3.32,3.32,0,0,0-2.21-.58,9.1,9.1,0,0,0-1.91.18ZM63.45,47a.61.61,0,0,0,0-1.21.6.6,0,0,0-.6.6.58.58,0,0,0,.57.61m-2.23,0a.61.61,0,0,0,0-1.21.59.59,0,0,0-.58.6.58.58,0,0,0,.57.61m-1.88.57v4.76c0,2.52,1.24,3.46,2.9,3.46s3.06-1,3.06-3.5V47.52h-1v4.8c0,1.77-.78,2.56-2,2.56s-1.89-.76-1.89-2.56v-4.8ZM53.87,55.6h4.51v-.87H54.92V47.52H53.87Z" transform="translate(-16.17 -16.17)"/><path d="M129.21,36.3h-3V34.62h3.16v-1.5h-5V41.2h5.15V39.7h-3.33V37.78h3ZM118,41.2h5V39.67h-3.22V33.12H118Zm-8.44-8.08v4.51c0,2.57,1.19,3.71,3.23,3.71s3.37-1.19,3.37-3.69V33.12h-1.82v4.64c0,1.44-.53,2.11-1.49,2.11s-1.46-.71-1.46-2.11V33.12Zm-8.49,0V41.2h1.82V37.82h3V41.2h1.82V33.12H106v3.1h-3v-3.1Zm-1.73,6.43a4.49,4.49,0,0,1-1.54.26,2.41,2.41,0,0,1-2.58-2.64,2.43,2.43,0,0,1,2.57-2.67,3.81,3.81,0,0,1,1.54.3l.38-1.44a4.55,4.55,0,0,0-2-.36,4.1,4.1,0,0,0-4.41,4.28,3.85,3.85,0,0,0,4.23,4.06A5.44,5.44,0,0,0,99.64,41ZM86.69,40.82a5.26,5.26,0,0,0,2.29.5c2.22,0,3.25-1.15,3.25-2.5,0-1.14-.66-1.89-2.09-2.42-1.06-.39-1.5-.62-1.5-1.14s.38-.78,1.18-.78a3.74,3.74,0,0,1,1.68.39l.4-1.47a4.82,4.82,0,0,0-2.06-.4c-1.9,0-3.06,1-3.06,2.42,0,1.18.89,1.92,2.23,2.4,1,.34,1.36.62,1.36,1.13s-.44.87-1.29.87a4.61,4.61,0,0,1-2-.5Zm-8.19-7.7V41.2h1.82V37.82h3V41.2h1.82V33.12H83.34v3.1h-3v-3.1Zm-1.73,6.43a4.47,4.47,0,0,1-1.53.26,2.41,2.41,0,0,1-2.58-2.64,2.42,2.42,0,0,1,2.56-2.67,3.81,3.81,0,0,1,1.54.3l.38-1.44a4.55,4.55,0,0,0-2-.36,4.1,4.1,0,0,0-4.41,4.28A3.86,3.86,0,0,0,75,41.34,5.55,5.55,0,0,0,77,41Zm-11-5.13c1.26,0,1.95,1.25,1.95,2.72s-.71,2.74-1.95,2.74-2-1.11-2-2.71.73-2.75,2-2.75m0-1.45a3.92,3.92,0,0,0-3.94,4.24c0,2.31,1.42,4.13,3.81,4.13s4-1.6,4-4.26c0-2.25-1.36-4.11-3.84-4.11m-12.06.15V41.2h1.82V37.82h3V41.2h1.82V33.12H58.61v3.1h-3v-3.1Z" transform="translate(-16.17 -16.17)"/><path d="M122.71,21.9h-3V20.22h3.16v-1.5h-5V26.8h5.14V25.3h-3.32V23.38h3ZM109.4,18.72V26.8h1.82V23.42h3V26.8h1.82V18.72h-1.82v3.1h-3v-3.1Zm-1.73,6.43a4.47,4.47,0,0,1-1.53.26,2.41,2.41,0,0,1-2.58-2.64,2.42,2.42,0,0,1,2.56-2.67,3.81,3.81,0,0,1,1.54.3L108,19a4.55,4.55,0,0,0-2-.36,4.1,4.1,0,0,0-4.41,4.28,3.86,3.86,0,0,0,4.23,4.06,5.55,5.55,0,0,0,2.07-.35ZM95,26.42a5.26,5.26,0,0,0,2.29.5c2.22,0,3.25-1.15,3.25-2.5,0-1.14-.66-1.89-2.09-2.42-1.05-.39-1.5-.62-1.5-1.14s.39-.78,1.18-.78a3.71,3.71,0,0,1,1.68.39L100.2,19a4.88,4.88,0,0,0-2.07-.4c-1.89,0-3.06,1-3.06,2.42,0,1.18.89,1.92,2.23,2.4,1,.34,1.36.62,1.36,1.13s-.44.87-1.28.87a4.66,4.66,0,0,1-2-.5Zm-3.34.38h1.82V18.72H91.64Zm-6.85,0V24.37c0-1.32,0-2.46-.09-3.54h0a28,28,0,0,0,1.41,2.85l1.73,3.12H89.8V18.72H88.13v2.35a32.84,32.84,0,0,0,.14,3.38h0a27.06,27.06,0,0,0-1.32-2.77l-1.69-3H83.11V26.8ZM74.61,18.72V26.8h1.83V23.42h3V26.8h1.82V18.72H79.45v3.1h-3v-3.1Zm-1.73,6.43a4.47,4.47,0,0,1-1.53.26,2.41,2.41,0,0,1-2.58-2.64,2.43,2.43,0,0,1,2.57-2.67,3.75,3.75,0,0,1,1.53.3L73.26,19a4.64,4.64,0,0,0-2-.36,4.11,4.11,0,0,0-4.41,4.28,3.86,3.86,0,0,0,4.23,4.06,5.51,5.51,0,0,0,2.07-.35Zm-7.5-3.25h-3V20.22h3.15v-1.5h-5V26.8h5.14V25.3H62.41V23.38h3Zm-10,4.9h1.82V20.25h2.21V18.72H53.15v1.53h2.18Z" transform="translate(-16.17 -16.17)"/></svg><span class="rule"></span><b>Sim2Shoe</b><span>How the simulation works</span></div>
+    <div class="sp"></div>
+    <div class="count" id="count">Step 1 of 6</div>
+    <div class="ctl">
+      <button id="bPrev" title="Previous step (left arrow)">Previous</button>
+      <button id="bPlay" title="Play or pause (space)">Pause</button>
+      <button id="bNext" title="Next step (right arrow)">Next</button>
+      <button id="bFull" title="Full screen (F)">Full screen</button>
+    </div>
+  </header>
+
+  <nav class="rail" id="rail" aria-label="Pipeline steps"></nav>
+
+  <div class="main">
+    <section class="panel figure" aria-live="polite"><img id="fig" alt=""></section>
+    <section class="panel text">
+      <div class="step" id="step">Step 1</div>
+      <h1 id="title">Motion capture</h1>
+      <p id="lead"></p>
+      <dl id="facts"></dl>
+    </section>
+  </div>
+
+  <p class="note">All figures are produced by the Sim2Shoe pipeline. Motion data: CMU Graphics Lab Motion Capture Database (mocap.cs.cmu.edu). Keys: space pauses, arrow keys change the step, F switches to full screen.</p>
+</div>
+
+<script>
+(function () {
+"use strict";
+const STEPS = [
+  { title: "Motion capture", img: "figures/01_motion_capture.png",
+    alt: "Stick figures of a walking and a running person every 160 and 80 ms, with the path of the right ankle",
+    lead: "Real human movement is the starting point. Walking, running and stair trials from the CMU Graphics Lab Motion Capture Database drive the simulated body. While heel and ball rest on the ground, the foot is held still.",
+    facts: [["Trials", "271: 189 walking, 65 running, 17 stairs"], ["People", "47"], ["Frame rate", "120 Hz"], ["Stair strides used", "66 up, 45 down"]] },
+  { title: "Virtual shoe and clip", img: "figures/02_virtual_clip.png",
+    alt: "Photo of the clip on the recording shoe, CAD render of the clip housing, and clip positions of 600 simulated wearers",
+    lead: "The Field Rec v2 clip is mounted on the shoe of every simulated wearer: on the side of the collar, at the heel or on the laces, low or high, tilted and turned at random. Shaft coupling sets how far the clip follows the shank instead of the foot.",
+    facts: [["Board", "Seeed XIAO nRF54LM20A Sense"], ["IMU", "LSM6DS3TR-C, 104 Hz"], ["Microphone", "PDM, 16 kHz"], ["Battery", "500 mAh"], ["Clip positions", "side 67 %, laces 18 %, heel 15 %"]] },
+  { title: "Signal synthesis", img: "figures/03_signal_synthesis.png",
+    alt: "Simulated accelerometer, gyroscope and mel spectrogram of the clip while walking up wooden stairs",
+    lead: "Accelerometer and gyroscope follow the clip on the moving shoe, with contact shocks, rocking of the clip and the sampling of the firmware. Footstep sound comes from the contact force exciting shoe and floor, then passes the microphone and the 4-bit ADPCM transport of the firmware.",
+    facts: [["IMU range", "±8 g, ±1000 °/s"], ["IMU noise", "95 µg/√Hz, measured on the clip"], ["Sampling", "free-running sensor, polled at 104 Hz"], ["Audio", "16 kHz, IMA ADPCM"], ["Surfaces", "11"]] },
+  { title: "Domain randomisation", img: "figures/04_domain_randomisation.png",
+    alt: "Gyroscope signals of six simulated wearers walking on asphalt, each with a different body, shoe and clip position",
+    lead: "Every episode draws a new wearer, gait, shoe, clip position, sensor error, surface and background sound. The six panels show the same activity, walking on asphalt, for six draws.",
+    facts: [["Body height", "1.55 to 1.98 m"], ["Walking speed", "0.4 to 1.95 m/s"], ["Shaft coupling", "0 to 0.8"], ["Sensor", "bias, scale, noise and rate drawn per episode"]] },
+  { title: "Training", img: "figures/05_training.png",
+    alt: "Training loss and activity accuracy on the simulated validation set over 25 epochs",
+    lead: "The model learns from simulation only. 12,000 simulated episodes train it and 1,000 further episodes check it. No real recording is used for training.",
+    facts: [["Training data", "12,000 episodes, 27.5 h"], ["Network", "26,830 parameters"], ["Step classifier", "gradient boosting, 7 features"], ["Simulated validation", "94.0 % balanced accuracy"]] },
+  { title: "Recognition", img: "figures/06_recognition.png",
+    alt: "Histograms of the step height from the IMU for walking and stairs, and of postural sway for sitting and standing",
+    lead: "Three physical cues carry over from simulation to the real shoe. Below 40 °/s gyroscope RMS the shoe is at rest. At rest, standing shows postural sway above the sensor's noise floor and sitting does not. In motion, inertial navigation between steps gives the height change of each step, which tells walking from stairs up and down.",
+    facts: [["Window", "2.56 s"], ["Rest", "gyroscope below 40 °/s RMS"], ["Standing or sitting", "sway energy above the noise floor"], ["Walking or stairs", "height change per step"]] },
+];
+const DWELL = 16;                                  // seconds per step
+const $ = (id) => document.getElementById(id);
+let cur = 0, playing = true, elapsed = 0, last = performance.now();
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+STEPS.forEach((s) => { const im = new Image(); im.src = s.img; });
+$("rail").innerHTML = STEPS.map((s, i) => `<button data-i="${i}"><span class="n">${i + 1}</span><span class="t">${s.title}</span><span class="bar-fill"></span></button>`).join("");
+$("rail").addEventListener("click", (ev) => { const b = ev.target.closest("button"); if (b) show(+b.dataset.i); });
+
+function show(i) {
+  cur = (i + STEPS.length) % STEPS.length; elapsed = 0;
+  const s = STEPS[cur];
+  $("fig").src = s.img; $("fig").alt = s.alt;
+  $("title").textContent = s.title; $("lead").textContent = s.lead;
+  $("step").textContent = `Step ${cur + 1} of ${STEPS.length}`; $("count").textContent = `Step ${cur + 1} of ${STEPS.length}`;
+  $("facts").innerHTML = s.facts.map((f) => `<div><dt>${f[0]}</dt><dd>${f[1]}</dd></div>`).join("");
+  document.querySelectorAll(".rail button").forEach((b, k) => {
+    b.classList.toggle("done", k < cur);
+    if (k === cur) b.setAttribute("aria-current", "step"); else b.removeAttribute("aria-current");
+    b.querySelector(".bar-fill").style.width = "0";
+  });
+}
+function setPlay(p) { playing = p; $("bPlay").textContent = p ? "Pause" : "Play"; }
+function tick(now) {
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  if (playing) {
+    elapsed += dt;
+    if (elapsed >= DWELL) show(cur + 1);
+    const bar = document.querySelector(`.rail button[data-i="${cur}"] .bar-fill`);
+    if (bar) bar.style.width = `${Math.min(100, elapsed / DWELL * 100)}%`;
+  }
+  requestAnimationFrame(tick);
+}
+function full() { (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {}); }
+$("bPrev").onclick = () => show(cur - 1); $("bNext").onclick = () => show(cur + 1);
+$("bPlay").onclick = () => setPlay(!playing); $("bFull").onclick = full;
+addEventListener("keydown", (ev) => {
+  if (ev.target.tagName === "BUTTON" && (ev.key === " " || ev.key === "Enter")) return;
+  if (ev.key === " ") { ev.preventDefault(); setPlay(!playing); }
+  else if (ev.key === "ArrowRight") show(cur + 1); else if (ev.key === "ArrowLeft") show(cur - 1);
+  else if (ev.key === "f" || ev.key === "F") full();
+});
+show(0);
+if (reduced) setPlay(false);
+requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>
